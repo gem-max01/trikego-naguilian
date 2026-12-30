@@ -1,0 +1,1844 @@
+<!DOCTYPE html>
+<html lang="tl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>TrikeGO — Naguilian Ride Booking (Prototype)</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --card: #1f2937;
+      --card-dark: #0f172a;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --brand: #facc15;
+      --brand-dark: #ca8a04;
+      --green: #10b981;
+      --blue: #3b82f6;
+      --amber: #f59e0b;
+      --red: #ef4444;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .app {
+      display: grid;
+      grid-template-columns: 390px 1fr;
+      grid-template-rows: 58px 1fr;
+      height: 100vh;
+    }
+
+    header {
+      grid-column: 1 / -1;
+      background: #020617;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+      gap: 10px;
+    }
+
+    .brand-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .brand-logo {
+      background: var(--brand);
+      color: #09090b;
+      font-weight: 900;
+      font-size: 16px;
+      padding: 4px 10px;
+      border-radius: 8px;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
+
+    .brand-logo span {
+      background: #09090b;
+      color: var(--brand);
+      padding: 0 5px;
+      border-radius: 4px;
+      margin-left: 2px;
+      font-size: 14px;
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 4px;
+      background: #0f172a;
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 6px 12px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: 0.15s;
+    }
+
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.active {
+      background: var(--brand);
+      color: #09090b;
+    }
+
+    .tab-badge {
+      display: inline-block;
+      background: var(--red);
+      color: #fff;
+      border-radius: 999px;
+      padding: 1px 5px;
+      font-size: 10px;
+      margin-left: 4px;
+      vertical-align: middle;
+    }
+
+    .sidebar {
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+    }
+
+    .card h3 {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 9px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    button.btn {
+      border: 1px solid var(--border);
+      background: var(--card-dark);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 8px 11px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+
+    button.btn:hover:not(:disabled) { border-color: #64748b; }
+    button.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.btn.full { width: 100%; }
+    button.btn.small { padding: 5px 8px; font-size: 11px; }
+    button.btn.brand {
+      background: var(--brand);
+      border-color: var(--brand);
+      color: #09090b;
+    }
+    button.btn.brand:hover:not(:disabled) { background: #fde047; }
+    button.btn.green { background: #065f46; border-color: var(--green); color: #ecfdf5; }
+    button.btn.blue { background: #1e3a8a; border-color: var(--blue); color: #eff6ff; }
+    button.btn.amber { background: #78350f; border-color: var(--amber); color: #fffbeb; }
+    button.btn.red { background: #7f1d1d; border-color: var(--red); color: #fef2f2; }
+    button.btn.active-mode {
+      background: var(--blue);
+      border-color: #60a5fa;
+      color: #fff;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-bottom: 8px;
+    }
+
+    .field label {
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      background: var(--card-dark);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 13px;
+      font-family: inherit;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--brand);
+    }
+
+    .point-box {
+      background: var(--card-dark);
+      border: 1px solid #2b3a4f;
+      border-radius: 10px;
+      padding: 9px;
+      margin-bottom: 8px;
+    }
+
+    .point-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 5px;
+    }
+
+    .point-label {
+      font-size: 11px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .tag-dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
+    .tag-dot.pickup { background: var(--green); }
+    .tag-dot.dropoff { background: var(--red); }
+
+    .point-value {
+      font-size: 12px;
+      color: var(--text);
+      font-weight: 600;
+      margin-bottom: 6px;
+      word-break: break-word;
+    }
+
+    .point-value.empty { color: var(--muted); font-weight: 400; }
+
+    .fare-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(250, 204, 21, 0.1);
+      border: 1px solid rgba(250, 204, 21, 0.35);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+    }
+
+    .fare-price {
+      font-size: 26px;
+      font-weight: 900;
+      color: var(--brand);
+      line-height: 1;
+    }
+
+    .fare-meta {
+      font-size: 11px;
+      color: #fef08a;
+      text-align: right;
+      line-height: 1.4;
+    }
+
+    .status-pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .pill-pending, .pill-searching { background: rgba(245, 158, 11, 0.2); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.45); }
+    .pill-approved, .pill-online, .pill-completed { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.45); }
+    .pill-accepted, .pill-arriving, .pill-picked_up { background: rgba(59, 130, 246, 0.2); color: #93c5fd; border: 1px solid rgba(59, 130, 246, 0.45); }
+    .pill-rejected, .pill-cancelled, .pill-offline { background: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.45); }
+
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      margin: 10px 0;
+    }
+
+    .step {
+      text-align: center;
+      font-size: 10px;
+      padding: 5px 2px;
+      border-radius: 6px;
+      background: var(--card-dark);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .step.done {
+      background: rgba(16, 185, 129, 0.18);
+      border-color: var(--green);
+      color: #6ee7b7;
+    }
+
+    .step.now {
+      background: rgba(250, 204, 21, 0.18);
+      border-color: var(--brand);
+      color: #fde047;
+    }
+
+    .list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      max-height: 240px;
+      overflow-y: auto;
+    }
+
+    .list-item {
+      background: var(--card-dark);
+      border: 1px solid #2b3a4f;
+      border-radius: 9px;
+      padding: 9px;
+      font-size: 12px;
+      line-height: 1.38;
+    }
+
+    .list-item-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+
+    .kpi {
+      background: var(--card-dark);
+      border: 1px solid #2b3a4f;
+      border-radius: 9px;
+      padding: 9px;
+    }
+
+    .kpi-val {
+      font-size: 20px;
+      font-weight: 900;
+      color: var(--brand);
+    }
+
+    .kpi-lbl {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 6px;
+    }
+
+    .stars {
+      display: flex;
+      gap: 6px;
+      margin: 8px 0;
+    }
+
+    .star-btn {
+      font-size: 20px;
+      background: var(--card-dark);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 3px 9px;
+      cursor: pointer;
+      color: #475569;
+    }
+
+    .star-btn.lit {
+      color: var(--brand);
+      border-color: var(--brand);
+    }
+
+    .note {
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .note.warn {
+      color: #fde68a;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      border-radius: 8px;
+      padding: 7px 9px;
+    }
+
+    .note.ok {
+      color: #a7f3d0;
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      border-radius: 8px;
+      padding: 7px 9px;
+    }
+
+    .map-wrap { position: relative; width: 100%; height: 100%; }
+    #map { width: 100%; height: 100%; z-index: 1; }
+
+    .map-banner {
+      position: absolute;
+      top: 10px;
+      left: 52px;
+      right: 12px;
+      max-width: 440px;
+      z-index: 500;
+      background: rgba(2, 6, 23, 0.92);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 7px 11px;
+      border-radius: 9px;
+      font-size: 12px;
+      line-height: 1.35;
+      pointer-events: none;
+    }
+
+    .map-banner.mode {
+      border-color: var(--brand);
+      color: #fef08a;
+    }
+
+    .map-banner.warn {
+      border-color: var(--amber);
+      color: #fde68a;
+    }
+
+    .map-recenter {
+      position: absolute;
+      bottom: 24px;
+      right: 12px;
+      z-index: 500;
+    }
+
+    .trike-marker {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 900;
+      color: #09090b;
+      background: var(--brand);
+      border: 2px solid #09090b;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.55);
+      white-space: nowrap;
+    }
+
+    .trike-marker.busy {
+      background: var(--green);
+      color: #fff;
+      border-color: #fff;
+    }
+
+    .pin-badge {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      font-size: 12px;
+      font-weight: 900;
+      color: #fff;
+      border: 3px solid #fff;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+    }
+
+    .pin-badge.pickup { background: var(--green); }
+    .pin-badge.dropoff { background: var(--red); }
+
+    .lm-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #0ea5e9;
+      border: 2px solid #fff;
+      box-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
+    }
+
+    .hidden { display: none !important; }
+
+    @media (max-width: 820px) {
+      .app {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto 44vh 1fr;
+      }
+      header {
+        flex-wrap: wrap;
+        padding: 8px 10px;
+      }
+      .brand-sub { display: none; }
+      .map-wrap { grid-row: 2; }
+      .sidebar {
+        grid-row: 3;
+        border-right: none;
+        border-top: 1px solid var(--border);
+      }
+      .map-banner {
+        left: 48px;
+        font-size: 11px;
+        padding: 5px 8px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand-wrap">
+        <div class="brand-logo">Trike<span>GO</span></div>
+        <div class="brand-sub">Naguilian, La Union • Booking Prototype</div>
+      </div>
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="passenger">Pasahero</button>
+        <button class="tab-btn" data-tab="driver">Driver <span id="driverBadge" class="tab-badge hidden">0</span></button>
+        <button class="tab-btn" data-tab="admin">Admin <span id="adminBadge" class="tab-badge hidden">0</span></button>
+      </div>
+    </header>
+
+    <aside class="sidebar">
+      <!-- ==================== PASAHARO TAB ==================== -->
+      <section id="tab-passenger"></section>
+
+      <!-- ==================== DRIVER TAB ==================== -->
+      <section id="tab-driver" class="hidden"></section>
+
+      <!-- ==================== ADMIN TAB ==================== -->
+      <section id="tab-admin" class="hidden"></section>
+    </aside>
+
+    <main class="map-wrap">
+      <div class="map-banner" id="mapBanner">
+        Piliin ang <b>Set Pickup</b> at <b>Set Drop-off</b> sa kaliwa, tapos i-click ang kalsada o landmark sa Naguilian.
+      </div>
+      <button class="btn small map-recenter" id="btnRecenter">Center Naguilian</button>
+      <div id="map"></div>
+    </main>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const NAGUILIAN_CENTER = [16.53389, 120.39667];
+    const STORAGE_KEY = 'trikego_naguilian_v1';
+    const ROAD_FACTOR = 1.25; // tinatayang liko ng kalsada vs straight line
+    const TRIKE_SPEED_MPS = 5.6; // ~20 km/h city average para sa demo/ETA
+
+    // Verified landmark coordinates only
+    const LANDMARKS = [
+      { id: 'center', name: 'Naguilian Town Proper', lat: 16.53389, lng: 120.39667 },
+      { id: 'hospital', name: 'Naguilian District Hospital', lat: 16.52958, lng: 120.391796 }
+    ];
+
+    function defaultState() {
+      return {
+        fareSettings: { baseFare: 20, baseKm: 1.0, perKm: 10 },
+        drivers: [
+          {
+            id: 'drv-104',
+            name: 'Ramon Santos',
+            phone: '0917-555-0104',
+            bodyNo: 'T-104',
+            plate: 'NGA 104',
+            toda: 'Town Proper Demo TODA',
+            license: 'DL-DEMO-104',
+            status: 'approved',
+            online: true,
+            lat: 16.5349,
+            lng: 120.3977,
+            trips: 2,
+            earnings: 55
+          },
+          {
+            id: 'drv-218',
+            name: 'Lito Mendoza',
+            phone: '0918-555-0218',
+            bodyNo: 'T-218',
+            plate: 'NGA 218',
+            toda: 'Hospital Route Demo TODA',
+            license: 'DL-DEMO-218',
+            status: 'approved',
+            online: true,
+            lat: 16.5306,
+            lng: 120.3929,
+            trips: 1,
+            earnings: 30
+          },
+          {
+            id: 'drv-702',
+            name: 'Jun-Jun Reyes',
+            phone: '0920-555-0702',
+            bodyNo: 'T-702',
+            plate: 'NGA 702',
+            toda: 'Poblacion Demo TODA',
+            license: 'DL-DEMO-702',
+            status: 'pending',
+            online: false,
+            lat: 16.5331,
+            lng: 120.3955,
+            trips: 0,
+            earnings: 0
+          }
+        ],
+        bookings: [],
+        activeBookingId: null,
+        selectedDriverId: 'drv-104'
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return defaultState();
+        const parsed = JSON.parse(raw);
+        if (!parsed || !Array.isArray(parsed.drivers) || !parsed.fareSettings) return defaultState();
+        return parsed;
+      } catch (e) {
+        return defaultState();
+      }
+    }
+
+    let state = loadState();
+    let activeTab = 'passenger';
+    let mapClickMode = null; // 'pickup' | 'dropoff' | null
+    let draftPickup = { name: 'Naguilian Town Proper', lat: 16.53389, lng: 120.39667 };
+    let draftDropoff = { name: 'Naguilian District Hospital', lat: 16.52958, lng: 120.391796 };
+    let draftNote = '';
+    let showRegForm = false;
+    let driverGpsWatchId = null;
+    let driverGpsId = null;
+    let passengerToast = '';
+    let driverToast = '';
+    let adminToast = '';
+    let tileWarned = false;
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function esc(str) {
+      return String(str == null ? '' : str).replace(/[&<>"']/g, (c) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[c]));
+    }
+
+    function haversineMeters(lat1, lng1, lat2, lng2) {
+      const R = 6371000;
+      const toRad = (d) => (d * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLng = toRad(lng2 - lng1);
+      const a = Math.sin(dLat / 2) ** 2 +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function calcTrip(p, d) {
+      const rawMeters = haversineMeters(p.lat, p.lng, d.lat, d.lng);
+      const estMeters = rawMeters * ROAD_FACTOR;
+      const estKm = estMeters / 1000;
+      const { baseFare, baseKm, perKm } = state.fareSettings;
+      const extraKm = Math.max(0, estKm - baseKm);
+      const fare = Math.round(baseFare + extraKm * perKm);
+      const etaMins = Math.max(1, Math.ceil(estMeters / TRIKE_SPEED_MPS / 60));
+      return { rawMeters, estKm, fare, etaMins };
+    }
+
+    function formatDist(meters) {
+      return meters >= 1000 ? `${(meters / 1000).toFixed(2)} km` : `${Math.round(meters)} m`;
+    }
+
+    function formatEtaFromMeters(meters) {
+      if (meters < 30) return 'Nandito na';
+      const secs = meters / TRIKE_SPEED_MPS;
+      if (secs < 60) return '< 1 min';
+      return `~${Math.ceil(secs / 60)} min`;
+    }
+
+    function getDriver(id) {
+      return state.drivers.find((d) => d.id === id) || null;
+    }
+
+    function getBooking(id) {
+      return state.bookings.find((b) => b.id === id) || null;
+    }
+
+    function isDriverBusy(driverId) {
+      return state.bookings.some(
+        (b) => b.driverId === driverId && ['accepted', 'arriving', 'picked_up'].includes(b.status)
+      );
+    }
+
+    function getDriverActiveBooking(driverId) {
+      return state.bookings.find(
+        (b) => b.driverId === driverId && ['accepted', 'arriving', 'picked_up'].includes(b.status)
+      ) || null;
+    }
+
+    function getActivePassengerBooking() {
+      if (!state.activeBookingId) return null;
+      return getBooking(state.activeBookingId);
+    }
+
+    function getSearchingBookingsFor(driverId) {
+      const drv = getDriver(driverId);
+      if (!drv || drv.status !== 'approved' || !drv.online || isDriverBusy(driverId)) return [];
+      return state.bookings.filter(
+        (b) => b.status === 'searching' && !(b.declinedBy || []).includes(driverId)
+      );
+    }
+
+    function statusLabel(status) {
+      const map = {
+        searching: 'Naghahanap ng driver',
+        accepted: 'Papunta sa pickup',
+        arriving: 'Nasa pickup na',
+        picked_up: 'Sakay na / Papunta',
+        completed: 'Completed',
+        cancelled: 'Cancelled',
+        pending: 'Pending',
+        approved: 'Approved',
+        rejected: 'Rejected'
+      };
+      return map[status] || status;
+    }
+
+    // ==================== MAP INIT ====================
+    const map = L.map('map').setView(NAGUILIAN_CENTER, 15);
+    const tileLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      maxZoom: 19
+    }).addTo(map);
+
+    tileLayer.on('tileerror', () => {
+      if (tileWarned) return;
+      tileWarned = true;
+      updateMapBanner('Hindi ma-load ang OSM tiles. Kapag naka-<b>file://</b> ka, i-upload sa <b>GitHub Pages (https://)</b> para lumabas ang mapa.', 'warn');
+    });
+
+    function updateMapBanner(html, cls = '') {
+      const b = document.getElementById('mapBanner');
+      b.className = 'map-banner' + (cls ? ' ' + cls : '');
+      b.innerHTML = html;
+    }
+
+    function refreshBanner() {
+      if (tileWarned) return;
+      if (mapClickMode === 'pickup') {
+        updateMapBanner('<b>SET PICKUP:</b> I-click sa mapa kung saan ka susunduin.', 'mode');
+      } else if (mapClickMode === 'dropoff') {
+        updateMapBanner('<b>SET DROP-OFF:</b> I-click sa mapa kung saan ka bababa.', 'mode');
+      } else if (activeTab === 'driver') {
+        updateMapBanner('Driver View: Makikita rito ang active pickup at drop-off route.');
+      } else if (activeTab === 'admin') {
+        updateMapBanner('Admin View: Live na nakikita ang lahat ng online na TrikeGO units.');
+      } else {
+        updateMapBanner('Piliin ang <b>Set Pickup</b> / <b>Set Drop-off</b>, tapos i-click ang mapa sa Naguilian.');
+      }
+    }
+
+    // Landmarks on map
+    LANDMARKS.forEach((lm) => {
+      const m = L.marker([lm.lat, lm.lng], {
+        icon: L.divIcon({
+          className: '',
+          html: '<div class="lm-dot"></div>',
+          iconSize: [14, 14],
+          iconAnchor: [7, 7]
+        })
+      }).addTo(map);
+      m.bindPopup(`
+        <b>${esc(lm.name)}</b><br>
+        <div style="display:flex;gap:6px;margin-top:6px;">
+          <button onclick="window.trikeQuickLm('${lm.id}','pickup')" style="padding:4px 8px;background:#10b981;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:700;">Set Pickup</button>
+          <button onclick="window.trikeQuickLm('${lm.id}','dropoff')" style="padding:4px 8px;background:#ef4444;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:700;">Set Drop-off</button>
+        </div>
+      `);
+    });
+
+    window.trikeQuickLm = function(id, kind) {
+      const lm = LANDMARKS.find((x) => x.id === id);
+      if (!lm) return;
+      const active = getActivePassengerBooking();
+      if (active && ['searching', 'accepted', 'arriving', 'picked_up'].includes(active.status)) {
+        map.closePopup();
+        return;
+      }
+      if (kind === 'pickup') draftPickup = { name: lm.name, lat: lm.lat, lng: lm.lng };
+      else draftDropoff = { name: lm.name, lat: lm.lat, lng: lm.lng };
+      mapClickMode = null;
+      map.closePopup();
+      syncMapObjects();
+      renderPassenger();
+      refreshBanner();
+    };
+
+    const driverMarkers = new Map();
+    let pickupMarker = null;
+    let dropoffMarker = null;
+    let routeLine = null;
+    let driverApproachLine = null;
+
+    function makeMarkerIcon(label, cls) {
+      return L.divIcon({
+        className: '',
+        html: `<div class="pin-badge ${cls}">${label}</div>`,
+        iconSize: [26, 26],
+        iconAnchor: [13, 13]
+      });
+    }
+
+    function makeTrikeIcon(drv, busy) {
+      return L.divIcon({
+        className: '',
+        html: `<div class="trike-marker ${busy ? 'busy' : ''}">${esc(drv.bodyNo)}</div>`,
+        iconSize: [54, 24],
+        iconAnchor: [27, 12]
+      });
+    }
+
+    function syncMapObjects() {
+      // Driver markers
+      const activeIds = new Set();
+      state.drivers.forEach((d) => {
+        if (d.status !== 'approved' || !d.online) return;
+        activeIds.add(d.id);
+        const busy = isDriverBusy(d.id);
+        if (!driverMarkers.has(d.id)) {
+          const mk = L.marker([d.lat, d.lng], { icon: makeTrikeIcon(d, busy) }).addTo(map);
+          mk.bindPopup(`<b>${esc(d.bodyNo)} • ${esc(d.name)}</b><br>${esc(d.toda)}<br>${busy ? 'On Trip' : 'Available / Online'}`);
+          driverMarkers.set(d.id, mk);
+        } else {
+          const mk = driverMarkers.get(d.id);
+          mk.setLatLng([d.lat, d.lng]);
+          mk.setIcon(makeTrikeIcon(d, busy));
+          mk.setPopupContent(`<b>${esc(d.bodyNo)} • ${esc(d.name)}</b><br>${esc(d.toda)}<br>${busy ? 'On Trip' : 'Available / Online'}`);
+        }
+      });
+      driverMarkers.forEach((mk, id) => {
+        if (!activeIds.has(id)) {
+          map.removeLayer(mk);
+          driverMarkers.delete(id);
+        }
+      });
+
+      // Pickup / Dropoff & Route line (show active booking if passenger or driver has one, else draft)
+      let shownPickup = draftPickup;
+      let shownDropoff = draftDropoff;
+      let activeForLine = getActivePassengerBooking();
+      if (activeTab === 'driver') {
+        const drvActive = getDriverActiveBooking(state.selectedDriverId);
+        if (drvActive) activeForLine = drvActive;
+      }
+      if (activeForLine && ['searching', 'accepted', 'arriving', 'picked_up'].includes(activeForLine.status)) {
+        shownPickup = activeForLine.pickup;
+        shownDropoff = activeForLine.dropoff;
+      }
+
+      if (shownPickup) {
+        if (!pickupMarker) {
+          pickupMarker = L.marker([shownPickup.lat, shownPickup.lng], { icon: makeMarkerIcon('P', 'pickup') }).addTo(map);
+        } else {
+          pickupMarker.setLatLng([shownPickup.lat, shownPickup.lng]);
+        }
+        pickupMarker.bindPopup(`<b>Pickup:</b> ${esc(shownPickup.name)}`);
+      } else if (pickupMarker) {
+        map.removeLayer(pickupMarker);
+        pickupMarker = null;
+      }
+
+      if (shownDropoff) {
+        if (!dropoffMarker) {
+          dropoffMarker = L.marker([shownDropoff.lat, shownDropoff.lng], { icon: makeMarkerIcon('D', 'dropoff') }).addTo(map);
+        } else {
+          dropoffMarker.setLatLng([shownDropoff.lat, shownDropoff.lng]);
+        }
+        dropoffMarker.bindPopup(`<b>Drop-off:</b> ${esc(shownDropoff.name)}`);
+      } else if (dropoffMarker) {
+        map.removeLayer(dropoffMarker);
+        dropoffMarker = null;
+      }
+
+      if (shownPickup && shownDropoff) {
+        const pts = [[shownPickup.lat, shownPickup.lng], [shownDropoff.lat, shownDropoff.lng]];
+        if (!routeLine) {
+          routeLine = L.polyline(pts, { color: '#facc15', weight: 4, dashArray: '8, 8', opacity: 0.9 }).addTo(map);
+        } else {
+          routeLine.setLatLngs(pts);
+        }
+      } else if (routeLine) {
+        map.removeLayer(routeLine);
+        routeLine = null;
+      }
+
+      // Driver approach line when accepted
+      if (activeForLine && activeForLine.status === 'accepted' && activeForLine.driverId) {
+        const drv = getDriver(activeForLine.driverId);
+        if (drv) {
+          const pts = [[drv.lat, drv.lng], [activeForLine.pickup.lat, activeForLine.pickup.lng]];
+          if (!driverApproachLine) {
+            driverApproachLine = L.polyline(pts, { color: '#10b981', weight: 4, opacity: 0.95 }).addTo(map);
+          } else {
+            driverApproachLine.setLatLngs(pts);
+          }
+        }
+      } else if (driverApproachLine) {
+        map.removeLayer(driverApproachLine);
+        driverApproachLine = null;
+      }
+    }
+
+    map.on('click', (e) => {
+      if (!mapClickMode) return;
+      const lat = Number(e.latlng.lat.toFixed(5));
+      const lng = Number(e.latlng.lng.toFixed(5));
+      const label = `Pinned (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+      if (mapClickMode === 'pickup') {
+        draftPickup = { name: label, lat, lng };
+        mapClickMode = draftDropoff ? null : 'dropoff';
+      } else if (mapClickMode === 'dropoff') {
+        draftDropoff = { name: label, lat, lng };
+        mapClickMode = null;
+      }
+      refreshBanner();
+      syncMapObjects();
+      renderPassenger();
+    });
+
+    // ==================== TAB SWITCHING ====================
+    function switchTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll('.tab-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.tab === tab);
+      });
+      document.getElementById('tab-passenger').classList.toggle('hidden', tab !== 'passenger');
+      document.getElementById('tab-driver').classList.toggle('hidden', tab !== 'driver');
+      document.getElementById('tab-admin').classList.toggle('hidden', tab !== 'admin');
+      refreshBanner();
+      syncMapObjects();
+      renderAll();
+    }
+
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.onclick = () => switchTab(btn.dataset.tab);
+    });
+
+    document.getElementById('btnRecenter').onclick = () => {
+      map.setView(NAGUILIAN_CENTER, 15);
+    };
+
+    function updateBadges() {
+      const pendingCount = state.drivers.filter((d) => d.status === 'pending').length;
+      const adminBadge = document.getElementById('adminBadge');
+      adminBadge.textContent = pendingCount;
+      adminBadge.classList.toggle('hidden', pendingCount === 0);
+
+      const drvReqCount = getSearchingBookingsFor(state.selectedDriverId).length;
+      const driverBadge = document.getElementById('driverBadge');
+      driverBadge.textContent = drvReqCount;
+      driverBadge.classList.toggle('hidden', drvReqCount === 0);
+    }
+
+    // ==================== PASSENGER VIEW ====================
+    function renderPassenger() {
+      const el = document.getElementById('tab-passenger');
+      const active = getActivePassengerBooking();
+      const onlineDrivers = state.drivers.filter((d) => d.status === 'approved' && d.online);
+      const history = state.bookings.filter((b) => ['completed', 'cancelled'].includes(b.status)).slice(0, 6);
+
+      let html = '';
+
+      if (passengerToast) {
+        html += `<div class="note ok" style="margin-bottom:10px;">${esc(passengerToast)}</div>`;
+      }
+
+      if (active) {
+        const drv = active.driverId ? getDriver(active.driverId) : null;
+        const stepOrder = ['searching', 'accepted', 'arriving', 'picked_up', 'completed'];
+        const curIdx = stepOrder.indexOf(active.status);
+        const stepClass = (targetIdx) => {
+          if (active.status === 'completed') return 'step done';
+          if (curIdx > targetIdx) return 'step done';
+          if (curIdx === targetIdx) return 'step now';
+          return 'step';
+        };
+
+        let liveEtaText = '';
+        if (active.status === 'accepted' && drv) {
+          const d = haversineMeters(drv.lat, drv.lng, active.pickup.lat, active.pickup.lng);
+          liveEtaText = `Papunta sa pickup • ${formatDist(d)} (${formatEtaFromMeters(d)})`;
+        } else if (active.status === 'arriving') {
+          liveEtaText = 'Nasa pickup point na ang tricycle mo!';
+        } else if (active.status === 'picked_up' && drv) {
+          const d = haversineMeters(drv.lat, drv.lng, active.dropoff.lat, active.dropoff.lng);
+          liveEtaText = `Papunta sa drop-off • ${formatDist(d)} (${formatEtaFromMeters(d)})`;
+        }
+
+        html += `
+          <div class="card">
+            <h3>
+              <span>Booking #${esc(active.id.slice(-4))}</span>
+              <span class="status-pill pill-${esc(active.status)}">${esc(statusLabel(active.status))}</span>
+            </h3>
+
+            <div class="steps">
+              <div class="${stepClass(0)}">1. Find</div>
+              <div class="${stepClass(1)}">2. Pickup</div>
+              <div class="${stepClass(3)}">3. Biyahe</div>
+              <div class="${stepClass(4)}">4. Done</div>
+            </div>
+
+            ${active.status === 'searching' ? `
+              <div class="note warn" style="margin-bottom:9px;">
+                Naghahanap ng online na driver (${onlineDrivers.length} online ngayon). Puwede mong buksan ang <b>Driver</b> tab para tanggapin agad ang booking mo!
+              </div>
+              <div class="btn-row" style="margin-bottom:8px;">
+                <button class="btn brand small" id="pGoDriver">Buksan sa Driver Tab</button>
+                <button class="btn red small" id="pCancelBooking">Cancel Booking</button>
+              </div>
+            ` : ''}
+
+            ${drv && ['accepted', 'arriving', 'picked_up'].includes(active.status) ? `
+              <div class="point-box" style="border-color:rgba(250,204,21,0.45);">
+                <div style="font-size:14px;font-weight:800;color:var(--brand);">${esc(drv.bodyNo)} • ${esc(drv.name)}</div>
+                <div class="note">${esc(drv.toda)} • Plate: <b>${esc(drv.plate)}</b> • ${esc(drv.phone)}</div>
+                <div id="liveEtaText" style="font-size:12px;font-weight:700;color:#6ee7b7;margin-top:5px;">${esc(liveEtaText)}</div>
+              </div>
+              <div class="btn-row" style="margin-bottom:8px;">
+                <button class="btn blue small" id="pTrackDriver">I-manage sa Driver Tab</button>
+                ${active.status !== 'picked_up' ? '<button class="btn red small" id="pCancelBooking">Cancel</button>' : ''}
+              </div>
+            ` : ''}
+
+            <div class="point-box">
+              <div class="note"><b>Pickup:</b> ${esc(active.pickup.name)}</div>
+              <div class="note" style="margin-top:3px;"><b>Drop-off:</b> ${esc(active.dropoff.name)}</div>
+              ${active.note ? `<div class="note" style="margin-top:3px;"><b>Note:</b> ${esc(active.note)}</div>` : ''}
+              <div style="margin-top:7px;display:flex;justify-content:space-between;align-items:center;">
+                <span class="note">Est. ${active.estKm.toFixed(2)} km</span>
+                <span style="font-size:20px;font-weight:900;color:var(--brand);">₱${active.fare}</span>
+              </div>
+            </div>
+
+            ${active.status === 'completed' ? `
+              <div class="point-box" style="border-color:var(--green);">
+                <div style="font-weight:800;color:#6ee7b7;margin-bottom:4px;">Salamat sa pagsakay sa TrikeGO!</div>
+                <div class="note">I-rate ang biyahe mo kay ${drv ? esc(drv.name) : 'driver'}:</div>
+                <div class="stars">
+                  ${[1, 2, 3, 4, 5].map((s) => `<button class="star-btn ${(active.rating || 0) >= s ? 'lit' : ''}" data-rate="${s}">★</button>`).join('')}
+                </div>
+                <button class="btn brand full" id="pBookAgain">Book Ulit</button>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      } else {
+        // Booking Form
+        const est = (draftPickup && draftDropoff) ? calcTrip(draftPickup, draftDropoff) : null;
+        const tooClose = est && est.rawMeters < 50;
+
+        html += `
+          <div class="card">
+            <h3>
+              <span>Mag-book ng Tricycle</span>
+              <span class="status-pill pill-online">${onlineDrivers.length} online</span>
+            </h3>
+
+            <div class="point-box">
+              <div class="point-header">
+                <span class="point-label"><span class="tag-dot pickup"></span>PICKUP</span>
+                <div class="btn-row">
+                  <button class="btn small ${mapClickMode === 'pickup' ? 'active-mode' : ''}" id="pSetPickup">Click sa Mapa</button>
+                  <button class="btn small green" id="pUseGps">GPS Ko</button>
+                </div>
+              </div>
+              <div class="point-value ${draftPickup ? '' : 'empty'}">${draftPickup ? esc(draftPickup.name) : 'Hindi pa napipili'}</div>
+              <div class="btn-row">
+                <button class="btn small" data-qlm="center:pickup">Town Proper</button>
+                <button class="btn small" data-qlm="hospital:pickup">District Hospital</button>
+              </div>
+            </div>
+
+            <div class="point-box">
+              <div class="point-header">
+                <span class="point-label"><span class="tag-dot dropoff"></span>DROP-OFF</span>
+                <button class="btn small ${mapClickMode === 'dropoff' ? 'active-mode' : ''}" id="pSetDropoff">Click sa Mapa</button>
+              </div>
+              <div class="point-value ${draftDropoff ? '' : 'empty'}">${draftDropoff ? esc(draftDropoff.name) : 'Hindi pa napipili'}</div>
+              <div class="btn-row">
+                <button class="btn small" data-qlm="center:dropoff">Town Proper</button>
+                <button class="btn small" data-qlm="hospital:dropoff">District Hospital</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label>Note para sa Driver (optional)</label>
+              <input id="pNoteInput" type="text" placeholder="Hal. tapat ng tindahan, may dalang bag" value="${esc(draftNote)}" />
+            </div>
+
+            ${est ? `
+              <div class="fare-box">
+                <div>
+                  <div class="note" style="color:#fef08a;font-weight:700;">Sample Fare</div>
+                  <div class="fare-price">₱${est.fare}</div>
+                </div>
+                <div class="fare-meta">
+                  Est. dist: <b>${est.estKm.toFixed(2)} km</b><br>
+                  ETA biyahe: <b>~${est.etaMins} min</b><br>
+                  Base ₱${state.fareSettings.baseFare} + ₱${state.fareSettings.perKm}/km
+                </div>
+              </div>
+            ` : ''}
+
+            ${tooClose ? '<div class="note warn" style="margin-bottom:8px;">Masyadong magkalapit ang Pickup at Drop-off (kailangan 50 m pataas).</div>' : ''}
+            ${onlineDrivers.length === 0 ? '<div class="note warn" style="margin-bottom:8px;">Walang online driver ngayon. Mag-Online muna sa <b>Driver</b> tab.</div>' : ''}
+
+            <button class="btn brand full" id="pBookBtn" ${(!est || tooClose) ? 'disabled' : ''}>
+              ${est && !tooClose ? `Book TrikeGO • ₱${est.fare}` : 'Pumili ng Pickup at Drop-off'}
+            </button>
+            <div class="note" style="margin-top:7px;">
+              <i>Paalala: Demo lang ito sa browser mo (walang totoong charge at sample rates lang). Editable ang rates sa <b>Admin</b> tab.</i>
+            </div>
+          </div>
+        `;
+      }
+
+      html += `
+        <div class="card">
+          <h3>Mga Nakaraang Biyahe</h3>
+          <div class="list">
+            ${history.length === 0 ? '<div class="note">Wala pang natapos o na-cancel na booking.</div>' : history.map((b) => {
+              const drv = b.driverId ? getDriver(b.driverId) : null;
+              return `
+                <div class="list-item">
+                  <div class="list-item-top">
+                    <b>₱${b.fare} • ${esc(b.dropoff.name)}</b>
+                    <span class="status-pill pill-${esc(b.status)}">${esc(statusLabel(b.status))}</span>
+                  </div>
+                  <div class="note">${esc(b.pickup.name)} → ${esc(b.dropoff.name)}</div>
+                  <div class="note">${drv ? esc(drv.bodyNo + ' ' + drv.name) : 'Walang driver'}${b.rating ? ' • ' + '★'.repeat(b.rating) : ''}</div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+
+      el.innerHTML = html;
+
+      // Bindings
+      const pSetPickup = document.getElementById('pSetPickup');
+      if (pSetPickup) pSetPickup.onclick = () => {
+        mapClickMode = mapClickMode === 'pickup' ? null : 'pickup';
+        refreshBanner();
+        renderPassenger();
+      };
+
+      const pSetDropoff = document.getElementById('pSetDropoff');
+      if (pSetDropoff) pSetDropoff.onclick = () => {
+        mapClickMode = mapClickMode === 'dropoff' ? null : 'dropoff';
+        refreshBanner();
+        renderPassenger();
+      };
+
+      const pUseGps = document.getElementById('pUseGps');
+      if (pUseGps) pUseGps.onclick = () => {
+        if (!navigator.geolocation) {
+          passengerToast = 'Walang GPS support ang browser mo.';
+          renderPassenger();
+          return;
+        }
+        passengerToast = 'Kinukuha ang GPS mo... (i-Allow kapag nagtanong)';
+        renderPassenger();
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            draftPickup = {
+              name: `GPS Ko (${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)})`,
+              lat: pos.coords.latitude,
+              lng: pos.coords.longitude
+            };
+            passengerToast = 'Na-set na ang Pickup gamit ang GPS mo!';
+            map.setView([draftPickup.lat, draftPickup.lng], 16);
+            syncMapObjects();
+            renderPassenger();
+          },
+          () => {
+            passengerToast = 'Hindi makuha ang GPS (check Location permission o HTTPS link).';
+            renderPassenger();
+          },
+          { enableHighAccuracy: true, timeout: 12000 }
+        );
+      };
+
+      el.querySelectorAll('[data-qlm]').forEach((btn) => {
+        btn.onclick = () => {
+          const [id, kind] = btn.dataset.qlm.split(':');
+          window.trikeQuickLm(id, kind);
+        };
+      });
+
+      const pNoteInput = document.getElementById('pNoteInput');
+      if (pNoteInput) pNoteInput.oninput = (e) => { draftNote = e.target.value; };
+
+      const pBookBtn = document.getElementById('pBookBtn');
+      if (pBookBtn) pBookBtn.onclick = () => {
+        if (!draftPickup || !draftDropoff) return;
+        const calc = calcTrip(draftPickup, draftDropoff);
+        const booking = {
+          id: 'BK-' + Date.now(),
+          pickup: { ...draftPickup },
+          dropoff: { ...draftDropoff },
+          note: draftNote.trim(),
+          estKm: calc.estKm,
+          fare: calc.fare,
+          status: 'searching',
+          driverId: null,
+          declinedBy: [],
+          rating: null,
+          createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        };
+        state.bookings.unshift(booking);
+        state.activeBookingId = booking.id;
+        draftNote = '';
+        passengerToast = '';
+        mapClickMode = null;
+        saveState();
+        refreshBanner();
+        syncMapObjects();
+        renderAll();
+      };
+
+      const pGoDriver = document.getElementById('pGoDriver');
+      if (pGoDriver) pGoDriver.onclick = () => switchTab('driver');
+
+      const pTrackDriver = document.getElementById('pTrackDriver');
+      if (pTrackDriver) pTrackDriver.onclick = () => {
+        if (active && active.driverId) state.selectedDriverId = active.driverId;
+        switchTab('driver');
+      };
+
+      const pCancelBooking = document.getElementById('pCancelBooking');
+      if (pCancelBooking) pCancelBooking.onclick = () => {
+        if (!active) return;
+        active.status = 'cancelled';
+        state.activeBookingId = null;
+        passengerToast = 'Na-cancel ang booking.';
+        saveState();
+        syncMapObjects();
+        renderAll();
+      };
+
+      el.querySelectorAll('[data-rate]').forEach((btn) => {
+        btn.onclick = () => {
+          if (!active) return;
+          active.rating = Number(btn.dataset.rate);
+          saveState();
+          renderPassenger();
+        };
+      });
+
+      const pBookAgain = document.getElementById('pBookAgain');
+      if (pBookAgain) pBookAgain.onclick = () => {
+        state.activeBookingId = null;
+        passengerToast = '';
+        saveState();
+        syncMapObjects();
+        renderAll();
+      };
+    }
+
+    // ==================== DRIVER VIEW ====================
+    function stopDriverGps() {
+      if (driverGpsWatchId !== null) {
+        navigator.geolocation.clearWatch(driverGpsWatchId);
+        driverGpsWatchId = null;
+      }
+      driverGpsId = null;
+    }
+
+    function renderDriver() {
+      const el = document.getElementById('tab-driver');
+      const drv = getDriver(state.selectedDriverId) || state.drivers[0];
+      if (drv) state.selectedDriverId = drv.id;
+      const activeTrip = drv ? getDriverActiveBooking(drv.id) : null;
+      const requests = drv ? getSearchingBookingsFor(drv.id) : [];
+
+      let html = `
+        <div class="card">
+          <h3>
+            <span>Driver Account (Switch / Test)</span>
+            <button class="btn brand small" id="dToggleReg">${showRegForm ? 'Isara Form' : '+ Register Driver'}</button>
+          </h3>
+          <div class="field" style="margin-bottom:0;">
+            <select id="dSelect">
+              ${state.drivers.map((d) => `<option value="${esc(d.id)}" ${drv && d.id === drv.id ? 'selected' : ''}>${esc(d.bodyNo)} — ${esc(d.name)} [${d.status.toUpperCase()}${d.status === 'approved' ? (d.online ? ' • ON' : ' • OFF') : ''}]</option>`).join('')}
+            </select>
+          </div>
+        </div>
+      `;
+
+      if (driverToast) {
+        html += `<div class="note ok">${esc(driverToast)}</div>`;
+      }
+
+      if (showRegForm) {
+        html += `
+          <div class="card" style="border-color:var(--brand);">
+            <h3>Mag-register Bilang Driver</h3>
+            <div class="field"><label>Buong Pangalan</label><input id="regName" placeholder="Hal. Marko Bautista" /></div>
+            <div class="grid-2">
+              <div class="field"><label>Mobile Number</label><input id="regPhone" placeholder="09XX-XXX-XXXX" /></div>
+              <div class="field"><label>Unit / Body #</label><input id="regBody" placeholder="T-805" /></div>
+            </div>
+            <div class="grid-2">
+              <div class="field"><label>Plate Number</label><input id="regPlate" placeholder="NGA 805" /></div>
+              <div class="field"><label>License / ID Ref</label><input id="regLicense" placeholder="DL-XXXX" /></div>
+            </div>
+            <div class="field"><label>TODA / Barangay</label><input id="regToda" placeholder="Hal. Ortiz Demo TODA" /></div>
+            <button class="btn brand full" id="regSubmit">Ipadala para sa Admin Approval</button>
+          </div>
+        `;
+      }
+
+      if (drv) {
+        const isApproved = drv.status === 'approved';
+        const isGpsHere = driverGpsWatchId !== null && driverGpsId === drv.id;
+
+        html += `
+          <div class="card">
+            <h3>
+              <span>${esc(drv.bodyNo)} • ${esc(drv.name)}</span>
+              <span class="status-pill pill-${esc(drv.status === 'approved' ? (drv.online ? 'online' : 'offline') : drv.status)}">
+                ${isApproved ? (drv.online ? 'ONLINE' : 'OFFLINE') : esc(statusLabel(drv.status))}
+              </span>
+            </h3>
+            <div class="note" style="margin-bottom:9px;">
+              ${esc(drv.toda)} • Plate: <b>${esc(drv.plate)}</b><br>
+              Trips: <b>${drv.trips}</b> • Kita (Demo): <b>₱${drv.earnings}</b>
+            </div>
+
+            ${!isApproved ? `
+              <div class="note warn" style="margin-bottom:9px;">
+                ${drv.status === 'pending'
+                  ? 'Naka-<b>Pending</b> pa ang account na ito. I-approve muna sa <b>Admin</b> tab bago makapag-Online.'
+                  : 'Naka-<b>Rejected / Suspended</b> ang account na ito. Puwedeng i-approve ulit sa <b>Admin</b> tab.'}
+              </div>
+              <button class="btn blue full" id="dGoAdmin">Buksan sa Admin Tab</button>
+            ` : `
+              <div class="btn-row">
+                <button class="btn ${drv.online ? 'red' : 'green'}" style="flex:1;" id="dToggleOnline" ${activeTrip ? 'disabled' : ''}>
+                  ${drv.online ? 'Mag-OFFLINE' : 'Mag-ONLINE (Tanggap Biyahe)'}
+                </button>
+                <button class="btn small ${isGpsHere ? 'active-mode' : ''}" id="dToggleGps">${isGpsHere ? 'GPS: ON' : 'Use GPS'}</button>
+              </div>
+              ${activeTrip ? '<div class="note" style="margin-top:6px;">May active biyahe pa kaya hindi pa puwedeng mag-Offline.</div>' : ''}
+            `}
+          </div>
+        `;
+
+        // Active trip card
+        if (activeTrip) {
+          let tripHint = '';
+          if (activeTrip.status === 'accepted') tripHint = 'Kusang gumagalaw ang tricycle papunta sa Pickup (o pindutin agad sa ibaba).';
+          else if (activeTrip.status === 'arriving') tripHint = 'Nasa Pickup na! Kapag nakasakay na ang pasahero, pindutin ang Start Trip.';
+          else if (activeTrip.status === 'picked_up') tripHint = 'On the way sa Drop-off! Pindutin ang Complete Ride pagbaba ng pasahero.';
+
+          html += `
+            <div class="card" style="border-color:var(--green);">
+              <h3>
+                <span>Active Biyahe</span>
+                <span class="status-pill pill-${esc(activeTrip.status)}">${esc(statusLabel(activeTrip.status))}</span>
+              </h3>
+              <div class="point-box">
+                <div class="note"><b>Pickup:</b> ${esc(activeTrip.pickup.name)}</div>
+                <div class="note" style="margin-top:3px;"><b>Drop-off:</b> ${esc(activeTrip.dropoff.name)}</div>
+                ${activeTrip.note ? `<div class="note" style="margin-top:3px;"><b>Note:</b> ${esc(activeTrip.note)}</div>` : ''}
+                <div style="margin-top:6px;display:flex;justify-content:space-between;align-items:center;">
+                  <span class="note">Est. ${activeTrip.estKm.toFixed(2)} km</span>
+                  <span style="font-size:20px;font-weight:900;color:var(--brand);">₱${activeTrip.fare}</span>
+                </div>
+              </div>
+              <div id="driverTripHint" class="note" style="margin-bottom:8px;">${esc(tripHint)}</div>
+              <div class="btn-row">
+                ${activeTrip.status === 'accepted' ? '<button class="btn brand full" id="dStepArriving">Nandito na sa Pickup</button>' : ''}
+                ${activeTrip.status === 'arriving' ? '<button class="btn blue full" id="dStepPickedUp">Sakay na Pasahero (Start Trip)</button>' : ''}
+                ${activeTrip.status === 'picked_up' ? '<button class="btn green full" id="dStepComplete">Tapos na (Complete Ride • ₱' + activeTrip.fare + ')</button>' : ''}
+              </div>
+            </div>
+          `;
+        } else if (isApproved && drv.online) {
+          html += `
+            <div class="card">
+              <h3>
+                <span>Incoming Booking Requests</span>
+                <span class="status-pill pill-searching">${requests.length}</span>
+              </h3>
+              <div class="list">
+                ${requests.length === 0 ? '<div class="note">Naghihintay ng booking mula sa <b>Pasahero</b> tab...</div>' : requests.map((b) => `
+                  <div class="list-item" style="border-color:rgba(250,204,21,0.5);">
+                    <div class="list-item-top">
+                      <b style="color:var(--brand);font-size:15px;">₱${b.fare} • ${b.estKm.toFixed(2)} km</b>
+                      <span class="note">${esc(b.createdAt)}</span>
+                    </div>
+                    <div class="note"><b>P:</b> ${esc(b.pickup.name)}</div>
+                    <div class="note"><b>D:</b> ${esc(b.dropoff.name)}</div>
+                    ${b.note ? `<div class="note"><b>Note:</b> ${esc(b.note)}</div>` : ''}
+                    <div class="btn-row" style="margin-top:7px;">
+                      <button class="btn green" style="flex:1;" data-accept="${esc(b.id)}">Accept</button>
+                      <button class="btn red small" data-decline="${esc(b.id)}">Decline</button>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          `;
+        }
+      }
+
+      el.innerHTML = html;
+
+      // Bindings
+      document.getElementById('dToggleReg').onclick = () => {
+        showRegForm = !showRegForm;
+        driverToast = '';
+        renderDriver();
+      };
+
+      document.getElementById('dSelect').onchange = (e) => {
+        state.selectedDriverId = e.target.value;
+        driverToast = '';
+        saveState();
+        updateBadges();
+        syncMapObjects();
+        renderDriver();
+      };
+
+      const regSubmit = document.getElementById('regSubmit');
+      if (regSubmit) regSubmit.onclick = () => {
+        const name = document.getElementById('regName').value.trim();
+        const phone = document.getElementById('regPhone').value.trim();
+        const bodyNo = document.getElementById('regBody').value.trim().toUpperCase();
+        const plate = document.getElementById('regPlate').value.trim().toUpperCase();
+        const license = document.getElementById('regLicense').value.trim();
+        const toda = document.getElementById('regToda').value.trim();
+        if (!name || !bodyNo || !plate) {
+          driverToast = 'Pakilagay kahit Pangalan, Body #, at Plate #.';
+          renderDriver();
+          return;
+        }
+        const newDrv = {
+          id: 'drv-' + Date.now(),
+          name,
+          phone: phone || 'N/A',
+          bodyNo,
+          plate,
+          toda: toda || 'Naguilian Demo TODA',
+          license: license || 'N/A',
+          status: 'pending',
+          online: false,
+          lat: NAGUILIAN_CENTER[0] + (Math.random() - 0.5) * 0.0025,
+          lng: NAGUILIAN_CENTER[1] + (Math.random() - 0.5) * 0.0025,
+          trips: 0,
+          earnings: 0
+        };
+        state.drivers.unshift(newDrv);
+        state.selectedDriverId = newDrv.id;
+        showRegForm = false;
+        driverToast = `Na-register si ${name} (${bodyNo})! I-approve na sa Admin tab.`;
+        saveState();
+        renderAll();
+      };
+
+      const dGoAdmin = document.getElementById('dGoAdmin');
+      if (dGoAdmin) dGoAdmin.onclick = () => switchTab('admin');
+
+      const dToggleOnline = document.getElementById('dToggleOnline');
+      if (dToggleOnline) dToggleOnline.onclick = () => {
+        if (!drv) return;
+        drv.online = !drv.online;
+        if (!drv.online && driverGpsId === drv.id) stopDriverGps();
+        driverToast = drv.online ? `${drv.bodyNo} ay ONLINE na!` : `${drv.bodyNo} ay OFFLINE na.`;
+        saveState();
+        syncMapObjects();
+        renderAll();
+      };
+
+      const dToggleGps = document.getElementById('dToggleGps');
+      if (dToggleGps) dToggleGps.onclick = () => {
+        if (!drv) return;
+        if (driverGpsWatchId !== null && driverGpsId === drv.id) {
+          stopDriverGps();
+          driverToast = 'Naka-off na ang live GPS ng driver.';
+          renderDriver();
+          return;
+        }
+        stopDriverGps();
+        if (!navigator.geolocation) {
+          driverToast = 'Walang GPS support ang browser.';
+          renderDriver();
+          return;
+        }
+        driverGpsId = drv.id;
+        driverToast = 'Kinukuha ang live GPS ng driver phone...';
+        renderDriver();
+        driverGpsWatchId = navigator.geolocation.watchPosition(
+          (pos) => {
+            const target = getDriver(driverGpsId);
+            if (!target) return;
+            target.lat = pos.coords.latitude;
+            target.lng = pos.coords.longitude;
+            syncMapObjects();
+          },
+          () => {
+            stopDriverGps();
+            driverToast = 'Hindi makuha ang driver GPS (i-Allow Location o gamitin ang HTTPS link).';
+            renderDriver();
+          },
+          { enableHighAccuracy: true, maximumAge: 3000, timeout: 15000 }
+        );
+      };
+
+      el.querySelectorAll('[data-accept]').forEach((btn) => {
+        btn.onclick = () => {
+          const b = getBooking(btn.dataset.accept);
+          if (!b || b.status !== 'searching' || !drv) return;
+          b.status = 'accepted';
+          b.driverId = drv.id;
+          driverToast = `Tinanggap mo ang booking ₱${b.fare}!`;
+          saveState();
+          syncMapObjects();
+          renderAll();
+        };
+      });
+
+      el.querySelectorAll('[data-decline]').forEach((btn) => {
+        btn.onclick = () => {
+          const b = getBooking(btn.dataset.decline);
+          if (!b || !drv) return;
+          if (!Array.isArray(b.declinedBy)) b.declinedBy = [];
+          b.declinedBy.push(drv.id);
+          saveState();
+          renderAll();
+        };
+      });
+
+      const dStepArriving = document.getElementById('dStepArriving');
+      if (dStepArriving) dStepArriving.onclick = () => {
+        if (!activeTrip || !drv) return;
+        drv.lat = activeTrip.pickup.lat;
+        drv.lng = activeTrip.pickup.lng;
+        activeTrip.status = 'arriving';
+        saveState();
+        syncMapObjects();
+        renderAll();
+      };
+
+      const dStepPickedUp = document.getElementById('dStepPickedUp');
+      if (dStepPickedUp) dStepPickedUp.onclick = () => {
+        if (!activeTrip) return;
+        activeTrip.status = 'picked_up';
+        saveState();
+        syncMapObjects();
+        renderAll();
+      };
+
+      const dStepComplete = document.getElementById('dStepComplete');
+      if (dStepComplete) dStepComplete.onclick = () => {
+        if (!activeTrip || !drv) return;
+        drv.lat = activeTrip.dropoff.lat;
+        drv.lng = activeTrip.dropoff.lng;
+        activeTrip.status = 'completed';
+        drv.trips += 1;
+        drv.earnings += activeTrip.fare;
+        driverToast = `Tapos na ang biyahe! +₱${activeTrip.fare}`;
+        saveState();
+        syncMapObjects();
+        renderAll();
+      };
+    }
+
+    // ==================== ADMIN VIEW ====================
+    function renderAdmin() {
+      const el = document.getElementById('tab-admin');
+      const approvedCnt = state.drivers.filter((d) => d.status === 'approved').length;
+      const pendingCnt = state.drivers.filter((d) => d.status === 'pending').length;
+      const onlineCnt = state.drivers.filter((d) => d.status === 'approved' && d.online).length;
+      const completed = state.bookings.filter((b) => b.status === 'completed');
+      const totalGmv = completed.reduce((acc, b) => acc + (b.fare || 0), 0);
+
+      const orderedDrivers = [...state.drivers].sort((a, b) => {
+        const rank = { pending: 0, approved: 1, rejected: 2 };
+        return (rank[a.status] ?? 9) - (rank[b.status] ?? 9);
+      });
+
+      let html = '';
+      if (adminToast) html += `<div class="note ok">${esc(adminToast)}</div>`;
+
+      html += `
+        <div class="card">
+          <h3>TrikeGO Admin Overview</h3>
+          <div class="kpi-grid">
+            <div class="kpi"><div class="kpi-val">${onlineCnt} / ${approvedCnt}</div><div class="kpi-lbl">Online / Approved Drivers</div></div>
+            <div class="kpi"><div class="kpi-val">${pendingCnt}</div><div class="kpi-lbl">Pending Approvals</div></div>
+            <div class="kpi"><div class="kpi-val">${completed.length}</div><div class="kpi-lbl">Completed Rides</div></div>
+            <div class="kpi"><div class="kpi-val">₱${totalGmv}</div><div class="kpi-lbl">Total Fare Volume</div></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Driver Registrations & Approval</h3>
+          <div class="list">
+            ${orderedDrivers.map((d) => `
+              <div class="list-item">
+                <div class="list-item-top">
+                  <b>${esc(d.bodyNo)} • ${esc(d.name)}</b>
+                  <span class="status-pill pill-${esc(d.status)}">${esc(statusLabel(d.status))}</span>
+                </div>
+                <div class="note">${esc(d.toda)} • ${esc(d.plate)} • ${esc(d.phone)}</div>
+                <div class="note">ID: ${esc(d.license)} • Trips: ${d.trips} • ₱${d.earnings}</div>
+                <div class="btn-row" style="margin-top:6px;">
+                  ${d.status !== 'approved' ? `<button class="btn green small" data-approve="${esc(d.id)}">Approve</button>` : ''}
+                  ${d.status !== 'rejected' ? `<button class="btn red small" data-reject="${esc(d.id)}">${d.status === 'approved' ? 'Suspend' : 'Reject'}</button>` : ''}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Fare Rates (Sample — Editable)</h3>
+          <div class="grid-3">
+            <div class="field"><label>Base ₱</label><input id="fBase" type="number" min="0" value="${state.fareSettings.baseFare}" /></div>
+            <div class="field"><label>Base km</label><input id="fBaseKm" type="number" min="0" step="0.1" value="${state.fareSettings.baseKm}" /></div>
+            <div class="field"><label>₱ / km</label><input id="fPerKm" type="number" min="0" value="${state.fareSettings.perKm}" /></div>
+          </div>
+          <button class="btn brand full" id="fSave">Save Fare Settings</button>
+          <div class="note" style="margin-top:6px;">I-update ito base sa aktwal na lokal na taripa sa Naguilian kung magpi-pilot na.</div>
+        </div>
+
+        <div class="card">
+          <h3>Booking Monitor (${state.bookings.length})</h3>
+          <div class="list">
+            ${state.bookings.length === 0 ? '<div class="note">Wala pang bookings.</div>' : state.bookings.slice(0, 12).map((b) => {
+              const drv = b.driverId ? getDriver(b.driverId) : null;
+              return `
+                <div class="list-item">
+                  <div class="list-item-top">
+                    <b>#${esc(b.id.slice(-4))} • ₱${b.fare}</b>
+                    <span class="status-pill pill-${esc(b.status)}">${esc(statusLabel(b.status))}</span>
+                  </div>
+                  <div class="note">${esc(b.pickup.name)} → ${esc(b.dropoff.name)}</div>
+                  <div class="note">${drv ? esc(drv.bodyNo + ' ' + drv.name) : 'Unassigned'} • ${esc(b.createdAt)}</div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+          <button class="btn red full small" id="aReset" style="margin-top:9px;">Reset Demo Data</button>
+        </div>
+      `;
+
+      el.innerHTML = html;
+
+      el.querySelectorAll('[data-approve]').forEach((btn) => {
+        btn.onclick = () => {
+          const d = getDriver(btn.dataset.approve);
+          if (!d) return;
+          d.status = 'approved';
+          adminToast = `Approved na si ${d.name} (${d.bodyNo})!`;
+          saveState();
+          syncMapObjects();
+          renderAll();
+        };
+      });
+
+      el.querySelectorAll('[data-reject]').forEach((btn) => {
+        btn.onclick = () => {
+          const d = getDriver(btn.dataset.reject);
+          if (!d) return;
+          if (isDriverBusy(d.id)) {
+            adminToast = `May active biyahe pa si ${d.bodyNo} kaya hindi pa ma-suspend.`;
+            renderAdmin();
+            return;
+          }
+          d.status = 'rejected';
+          d.online = false;
+          if (driverGpsId === d.id) stopDriverGps();
+          adminToast = `Na-update sa Rejected/Suspended si ${d.bodyNo}.`;
+          saveState();
+          syncMapObjects();
+          renderAll();
+        };
+      });
+
+      document.getElementById('fSave').onclick = () => {
+        const bf = Math.max(0, Number(document.getElementById('fBase').value) || 0);
+        const bkm = Math.max(0, Number(document.getElementById('fBaseKm').value) || 0);
+        const pkm = Math.max(0, Number(document.getElementById('fPerKm').value) || 0);
+        state.fareSettings = { baseFare: bf, baseKm: bkm, perKm: pkm };
+        adminToast = `Na-save na ang fare: ₱${bf} (first ${bkm} km) + ₱${pkm}/km.`;
+        saveState();
+        renderAll();
+      };
+
+      document.getElementById('aReset').onclick = () => {
+        if (!confirm('I-reset lahat ng demo drivers, bookings, at fare settings?')) return;
+        stopDriverGps();
+        state = defaultState();
+        draftPickup = { name: 'Naguilian Town Proper', lat: 16.53389, lng: 120.39667 };
+        draftDropoff = { name: 'Naguilian District Hospital', lat: 16.52958, lng: 120.391796 };
+        draftNote = '';
+        passengerToast = '';
+        driverToast = '';
+        adminToast = 'Na-reset na ang demo data.';
+        saveState();
+        syncMapObjects();
+        renderAll();
+      };
+    }
+
+    function renderAll() {
+      updateBadges();
+      if (activeTab === 'passenger') renderPassenger();
+      else if (activeTab === 'driver') renderDriver();
+      else if (activeTab === 'admin') renderAdmin();
+    }
+
+    // ==================== DEMO MOVEMENT LOOP ====================
+    // Moves accepted/picked_up drivers smoothly without touching focused input fields
+    let lastTick = Date.now();
+    function stepTowards(curLat, curLng, tgtLat, tgtLng, maxMeters) {
+      const d = haversineMeters(curLat, curLng, tgtLat, tgtLng);
+      if (d <= maxMeters || d < 1) return { lat: tgtLat, lng: tgtLng, arrived: true };
+      const frac = maxMeters / d;
+      return {
+        lat: curLat + (tgtLat - curLat) * frac,
+        lng: curLng + (tgtLng - curLng) * frac,
+        arrived: false
+      };
+    }
+
+    setInterval(() => {
+      const now = Date.now();
+      const dt = Math.min((now - lastTick) / 1000, 1.0);
+      lastTick = now;
+
+      let stateChanged = false;
+      let anyMoved = false;
+
+      state.bookings.forEach((b) => {
+        if (!b.driverId || !['accepted', 'picked_up'].includes(b.status)) return;
+        const drv = getDriver(b.driverId);
+        if (!drv) return;
+        if (driverGpsWatchId !== null && driverGpsId === drv.id) return;
+
+        const target = b.status === 'accepted' ? b.pickup : b.dropoff;
+        const stepM = 18.0 * dt; // medyo mabilis (demo speed) para hindi nakakainip panoorin
+        const next = stepTowards(drv.lat, drv.lng, target.lat, target.lng, stepM);
+        if (next.lat !== drv.lat || next.lng !== drv.lng) {
+          drv.lat = next.lat;
+          drv.lng = next.lng;
+          anyMoved = true;
+        }
+        if (next.arrived && b.status === 'accepted') {
+          b.status = 'arriving';
+          stateChanged = true;
+        }
+        if (next.arrived && b.status === 'picked_up') {
+          const hint = document.getElementById('driverTripHint');
+          if (hint) hint.textContent = 'Nasa Drop-off na! Pindutin ang Complete Ride button pagbaba ng pasahero.';
+        }
+      });
+
+      if (anyMoved || stateChanged) syncMapObjects();
+
+      // Lightweight ETA text update (does NOT re-render inputs)
+      const etaEl = document.getElementById('liveEtaText');
+      const active = getActivePassengerBooking();
+      if (etaEl && active && active.driverId) {
+        const drv = getDriver(active.driverId);
+        if (drv) {
+          if (active.status === 'accepted') {
+            const d = haversineMeters(drv.lat, drv.lng, active.pickup.lat, active.pickup.lng);
+            etaEl.textContent = `Papunta sa pickup • ${formatDist(d)} (${formatEtaFromMeters(d)})`;
+          } else if (active.status === 'picked_up') {
+            const d = haversineMeters(drv.lat, drv.lng, active.dropoff.lat, active.dropoff.lng);
+            etaEl.textContent = `Papunta sa drop-off • ${formatDist(d)} (${formatEtaFromMeters(d)})`;
+          }
+        }
+      }
+
+      if (stateChanged) {
+        saveState();
+        renderAll();
+      }
+    }, 250);
+
+    // Init
+    syncMapObjects();
+    renderAll();
+  </script>
+</body>
+</html>
